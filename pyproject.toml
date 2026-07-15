@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "storyvid"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+    "python-dotenv>=1.0",
+    "pydantic>=2",
+    "pydantic-settings>=2",
+    "openai>=1.50",
+    "requests>=2.31",
+    "faster-whisper>=1.0",
+    "google-api-python-client>=2.140",
+    "google-auth-httplib2>=0.2",
+    "google-auth-oauthlib>=1.2",
+    "typer>=0.12",
+    "rich>=13.7",
+    "tenacity>=8.2",
+]
+
+[project.scripts]
+storyvid = "storyvid.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["src"]

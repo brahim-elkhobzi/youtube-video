@@ -1,0 +1,9 @@
+.env
+config/client_secret.json
+config/token.json
+output/
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
