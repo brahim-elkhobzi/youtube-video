@@ -7,9 +7,11 @@ from storyvid.models import StoryPlan
 from storyvid.run_context import RunContext
 from storyvid.story.script_generator import generate_story_plan
 from storyvid.subtitles.ass_builder import build_ass_content
+from storyvid.thumbnail.stage import run_thumbnail_stage
 from storyvid.tts.stage import run_tts_stage
 from storyvid.video.assemble import burn_in_captions, concat_clips, render_all_scene_clips, resolve_timeline
 from storyvid.video.ffmpeg_utils import check_ffmpeg_available
+from storyvid.youtube.description_builder import build_final_description
 from storyvid.youtube.uploader import run_upload_stage
 
 console = Console()
@@ -19,7 +21,7 @@ console = Console()
 COST_PER_SCRIPT_CALL_USD = 0.10
 
 
-def ensure_script(ctx: RunContext, prompt: str, force: bool = False) -> StoryPlan:
+def ensure_script(ctx: RunContext, prompt: str, force: bool = False, level: str | None = None) -> StoryPlan:
     if not force:
         existing = ctx.load_story_plan()
         if existing is not None:
@@ -27,7 +29,7 @@ def ensure_script(ctx: RunContext, prompt: str, force: bool = False) -> StoryPla
             return existing
 
     console.print("Generating story script via OpenRouter...")
-    plan = generate_story_plan(prompt)
+    plan = generate_story_plan(prompt, level=level)
     ctx.save_story_plan(plan)
     console.print(f"[bold]{plan.title}[/bold] — {plan.total_word_count} words across {len(plan.scenes)} scenes")
     return plan
@@ -65,18 +67,25 @@ def run_generate(
     force_audio: bool = False,
     force_video: bool = False,
     force_upload: bool = False,
+    force_thumbnail: bool = False,
+    level: str | None = None,
     run_id: str | None = None,
 ) -> RunContext:
     ctx = RunContext(run_id) if run_id else RunContext.create(prompt)
     console.print(f"[bold]Run ID:[/bold] {ctx.run_id}")
 
-    plan = ensure_script(ctx, prompt, force=force_script)
+    plan = ensure_script(ctx, prompt, force=force_script, level=level)
     print_cost_estimate()
 
     failed_images = run_images_stage(plan, ctx, force=force_images)
     if failed_images:
         console.print("[red]Stopping: fix the image failures above, then re-run this same run to retry.[/red]")
         return ctx
+
+    # A thumbnail is a nice-to-have on top of an already-successful video, not a blocking
+    # stage - a failure here (or a script missing the thumbnail fields) shouldn't stop the run.
+    run_thumbnail_stage(plan, ctx, force=force_thumbnail)
+    ctx.save_story_plan(plan)
 
     failed_scenes = run_tts_stage(plan, ctx, force=force_audio)
     if failed_scenes:
@@ -87,6 +96,8 @@ def run_generate(
 
     if dry_run:
         console.print("[yellow]--dry-run set: skipping YouTube upload.[/yellow]")
+        console.print("[dim]Description that would be uploaded:[/dim]")
+        console.print(build_final_description(plan))
         return ctx
 
     run_upload_stage(plan, ctx, privacy_status=privacy_status, force=force_upload)

@@ -6,9 +6,9 @@ from storyvid.models import Scene, StoryPlan
 from storyvid.settings import settings
 from storyvid.story.openrouter_client import chat_json
 from storyvid.story.prompt_templates import (
-    SYSTEM_PROMPT,
     TRIM_SYSTEM_PROMPT,
     USER_PROMPT_TEMPLATE,
+    build_system_prompt,
     build_trim_user_prompt,
 )
 
@@ -41,7 +41,8 @@ def _finalize_image_prompts(plan: StoryPlan) -> None:
         scene.image_prompt = f"{plan.style_bible}. Scene: {scene.image_prompt_subject}"
 
 
-def generate_story_plan(prompt: str) -> StoryPlan:
+def generate_story_plan(prompt: str, level: str | None = None) -> StoryPlan:
+    level = level or settings.story_level
     target_minutes_mid = (settings.target_minutes_min + settings.target_minutes_max) / 2
     target_words = round(target_minutes_mid * settings.target_wpm)
     min_words = round(settings.target_minutes_min * settings.target_wpm * (1 - BAND_FRACTION / 2))
@@ -54,7 +55,7 @@ def generate_story_plan(prompt: str) -> StoryPlan:
         max_words=max_words,
         wpm=settings.target_wpm,
     )
-    raw = chat_json(SYSTEM_PROMPT, user_prompt)
+    raw = chat_json(build_system_prompt(level), user_prompt)
     data = _parse_json_defensive(raw)
 
     scenes = [
@@ -62,6 +63,7 @@ def generate_story_plan(prompt: str) -> StoryPlan:
             index=i,
             narration_text=s["narration_text"].strip(),
             image_prompt_subject=s["image_prompt_subject"].strip(),
+            chapter_title=s.get("chapter_title", "").strip(),
         )
         for i, s in enumerate(data["scenes"])
     ]
@@ -71,7 +73,11 @@ def generate_story_plan(prompt: str) -> StoryPlan:
         title=data["title"].strip(),
         description=data["description"].strip(),
         tags=[t.strip() for t in data.get("tags", [])],
+        seo_hashtags=[h.strip().lstrip("#").lower() for h in data.get("seo_hashtags", [])],
+        level=level,
         style_bible=data["style_bible"].strip(),
+        thumbnail_title=data.get("thumbnail_title", "").strip(),
+        thumbnail_image_prompt=data.get("thumbnail_image_prompt", "").strip(),
         target_minutes_min=settings.target_minutes_min,
         target_minutes_max=settings.target_minutes_max,
         target_wpm=settings.target_wpm,

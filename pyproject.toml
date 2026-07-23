@@ -19,6 +19,7 @@ dependencies = [
     "typer>=0.12",
     "rich>=13.7",
     "tenacity>=8.2",
+    "pillow>=10.0",
 ]
 
 [project.scripts]

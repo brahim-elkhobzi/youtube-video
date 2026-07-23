@@ -1,0 +1,83 @@
+storyvid - manual commands reference
+=====================================
+cd "c:\Users\abdel\Desktop\video-youtub-agent" before running any of these.
+
+
+1) Check if the Colab server is up (do this before generating anything)
+-------------------------------------------------------------------------
+curl -sS -w "\nHTTP_STATUS:%{http_code}\n" "https://domain-anyone-cattishly.ngrok-free.dev/health" --max-time 15
+
+Expected response: {"status":"ok","image_model":"playgroundai/playground-v2.5-1024px-aesthetic"}
+
+If you instead get an ngrok error page (ERR_NGROK_3200 / "endpoint is offline"), the Colab
+session disconnected: go reconnect it (Runtime -> Reconnect, or if it fully reset, re-upload
+colab/kokoro_tts_server.ipynb fresh and Run All), then try again.
+
+NOTE: update the URL above if COLAB_SERVER_URL in your .env ever changes.
+
+
+2) Generate a story video (dry run - builds everything but does NOT upload to YouTube)
+------------------------------------------------------------------------------------------
+./.venv/Scripts/storyvid.exe generate "your story topic here" --dry-run
+
+Optional flags you can add:
+  --level A1            simpler vocabulary - A1, A2, B1, B2, C1, C2, or a range like A2-B1
+                         (default if omitted: A2-B1)
+  --privacy public       upload as public instead of the default private
+                         (only takes effect once you drop --dry-run)
+
+
+3) Quick, cheap test video (~1 minute instead of the default 3-5 minutes)
+----------------------------------------------------------------------------
+Git Bash:
+  TARGET_MINUTES_MIN=1.0 TARGET_MINUTES_MAX=1.0 ./.venv/Scripts/storyvid.exe generate "a quick test story" --dry-run
+
+PowerShell:
+  $env:TARGET_MINUTES_MIN = "1.0"
+  $env:TARGET_MINUTES_MAX = "1.0"
+  storyvid generate "a quick test story" --dry-run
+
+cmd.exe:
+  set TARGET_MINUTES_MIN=1.0
+  set TARGET_MINUTES_MAX=1.0
+  storyvid generate "a quick test story" --dry-run
+
+
+4) Resume a run (after a Colab disconnect, or to upload a video you dry-ran earlier)
+-----------------------------------------------------------------------------------------
+./.venv/Scripts/storyvid.exe resume <run_id> --dry-run           # keep building, still no upload
+./.venv/Scripts/storyvid.exe resume <run_id>                      # continue + upload (private, the default)
+./.venv/Scripts/storyvid.exe resume <run_id> --privacy public     # continue + upload as public
+
+<run_id> is the folder name under output/, e.g. 20260722T152239Z-a-shy-fox-who-learns-to-make-friends-at
+Already-completed stages (script/images/audio/video/thumbnail/upload) are skipped automatically -
+nothing gets redone or re-charged.
+
+
+5) Force a specific stage to redo even if its output already exists
+--------------------------------------------------------------------------
+--force-script       rewrite the story script (new OpenRouter call)
+--force-images       regenerate all scene illustrations
+--force-audio        regenerate all narration
+--force-video        rebuild the final video
+--force-thumbnail    regenerate the thumbnail
+--force-upload       re-upload even if upload_result.json already exists
+
+e.g.: ./.venv/Scripts/storyvid.exe resume <run_id> --force-thumbnail
+
+
+6) Script only - preview a story's text without spending on images/audio/video
+------------------------------------------------------------------------------------
+./.venv/Scripts/storyvid.exe script "your story topic here" --level B1
+
+
+7) Where everything ends up: output/<run_id>/
+--------------------------------------------------
+script.json          - title, description, tags, seo_hashtags, per-scene chapter_title, full script
+images/scene_XX.png  - scene illustrations
+thumbnail.jpg        - custom YouTube thumbnail
+video/final.mp4      - finished video
+upload_result.json   - video_id + URL once uploaded
+
+Hand-edit script.json's title/description/tags/seo_hashtags before a resume+upload if you want
+custom wording - the upload stage always reads whatever is currently saved in that file.

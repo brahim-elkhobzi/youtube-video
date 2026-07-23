@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
+from google.auth.exceptions import RefreshError
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
@@ -23,9 +25,15 @@ def get_credentials() -> Credentials:
         return creds
 
     if creds and creds.expired and creds.refresh_token:
-        creds.refresh(Request())
-        _save_token(creds, token_path)
-        return creds
+        try:
+            creds.refresh(Request())
+            _save_token(creds, token_path)
+            return creds
+        except RefreshError:
+            # Refresh token itself is expired/revoked (e.g. a 7-day cap on OAuth consent
+            # screens still in "Testing" publishing status) - fall through to a fresh
+            # interactive login instead of crashing.
+            pass
 
     if not client_secrets_path.exists():
         raise RuntimeError(
@@ -35,6 +43,10 @@ def get_credentials() -> Credentials:
         )
 
     flow = InstalledAppFlow.from_client_secrets_file(str(client_secrets_path), SCOPES)
+    # google_auth_oauthlib logs the "please visit this URL" message via the logging module at
+    # INFO level, which is silent by default - surface it so there's always a visible/copyable
+    # link even if the automatic browser launch fails or opens somewhere unnoticed.
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
     creds = flow.run_local_server(port=0)
     _save_token(creds, token_path)
     return creds

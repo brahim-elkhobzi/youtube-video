@@ -21,6 +21,7 @@ class Scene(BaseModel):
     video_start_sec: float | None = None
     image_status: str = "pending"  # pending|done|failed
     audio_status: str = "pending"  # pending|done|failed
+    chapter_title: str = ""  # short YouTube chapter label for this scene's moment in the story
 
 
 class StoryPlan(BaseModel):
@@ -28,7 +29,13 @@ class StoryPlan(BaseModel):
     title: str
     description: str
     tags: list[str] = Field(default_factory=list)
+    seo_hashtags: list[str] = Field(default_factory=list)  # bare keywords, no "#", appended at upload time
+    level: str = "A2-B1"  # CEFR level this script was written for (e.g. "A1", "A2-B1", "B1")
     style_bible: str = ""
+    thumbnail_title: str = ""
+    thumbnail_image_prompt: str = ""
+    thumbnail_path: str | None = None
+    thumbnail_status: str = "pending"  # pending|done|failed
     target_minutes_min: float
     target_minutes_max: float
     target_wpm: int

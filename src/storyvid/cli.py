@@ -19,15 +19,31 @@ from storyvid.story.script_generator import generate_story_plan
 app = typer.Typer(add_completion=False, help="Generate English-learning story videos for YouTube.")
 console = Console()
 
+VALID_CEFR_TOKENS = {"A1", "A2", "B1", "B2", "C1", "C2"}
+
+
+def _validate_level(level: str) -> str:
+    tokens = [t.strip().upper() for t in level.split("-") if t.strip()]
+    if not tokens or any(t not in VALID_CEFR_TOKENS for t in tokens):
+        raise typer.BadParameter(
+            f"level must be one or two CEFR levels (A1, A2, B1, B2, C1, C2), e.g. 'A1' or 'A2-B1' (got '{level}')"
+        )
+    return "-".join(tokens)
+
 
 @app.command()
-def script(prompt: str = typer.Argument(..., help="Story topic/prompt")) -> None:
+def script(
+    prompt: str = typer.Argument(..., help="Story topic/prompt"),
+    level: str = typer.Option(None, help="CEFR level, e.g. A1, B1, or a range like A2-B1 (default: A2-B1)"),
+) -> None:
     """Generate only the story script (title, scenes) - no audio/video."""
+    if level:
+        level = _validate_level(level)
     ctx = RunContext.create(prompt)
     console.print(f"[bold]Run:[/bold] {ctx.run_id}")
     console.print("Generating story script via OpenRouter...")
 
-    plan = generate_story_plan(prompt)
+    plan = generate_story_plan(prompt, level=level)
     ctx.save_story_plan(plan)
 
     table = Table(title=plan.title)
@@ -51,10 +67,14 @@ def generate(
     force_audio: bool = typer.Option(False, "--force-audio"),
     force_video: bool = typer.Option(False, "--force-video"),
     force_upload: bool = typer.Option(False, "--force-upload"),
+    force_thumbnail: bool = typer.Option(False, "--force-thumbnail"),
+    level: str = typer.Option(None, help="CEFR level, e.g. A1, B1, or a range like A2-B1 (default: A2-B1)"),
 ) -> None:
     """Generate a full story video from a prompt and upload it to YouTube."""
     if privacy and privacy not in {"private", "unlisted", "public"}:
         raise typer.BadParameter("privacy must be one of: private, unlisted, public")
+    if level:
+        level = _validate_level(level)
 
     run_generate(
         prompt=prompt,
@@ -65,6 +85,8 @@ def generate(
         force_audio=force_audio,
         force_video=force_video,
         force_upload=force_upload,
+        force_thumbnail=force_thumbnail,
+        level=level,
     )
 
 

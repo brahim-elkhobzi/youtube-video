@@ -55,6 +55,10 @@ class RunContext:
     def upload_result_path(self) -> Path:
         return self.root / "upload_result.json"
 
+    @property
+    def thumbnail_path(self) -> Path:
+        return self.root / "thumbnail.jpg"
+
     def scene_image_path(self, index: int) -> Path:
         return self.images_dir / f"scene_{index:02d}.png"
 

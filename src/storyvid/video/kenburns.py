@@ -33,7 +33,7 @@ def build_filter_complex(audio_duration_sec: float, scene_index: int) -> tuple[s
     lead_ms = int(LEAD_PAD_SEC * 1000)
 
     filter_complex = (
-        f"[0:v]scale={UPSCALE_W}:{UPSCALE_H}:force_original_aspect_ratio=increase,"
+        f"[0:v]scale={UPSCALE_W}:{UPSCALE_H}:force_original_aspect_ratio=increase:flags=lanczos,"
         f"crop={UPSCALE_W}:{UPSCALE_H},"
         f"zoompan=z='{zoom_expr}':x='{x_expr}':y='{y_expr}':d={frame_count}:s={w}x{h}:fps={fps}[vout];"
         f"[1:a]adelay={lead_ms}|{lead_ms},apad=pad_dur={TRAIL_PAD_SEC}[aout]"

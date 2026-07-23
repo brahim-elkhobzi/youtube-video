@@ -21,7 +21,8 @@ class Settings(BaseSettings):
 
     target_minutes_min: float = 3.0
     target_minutes_max: float = 5.0
-    target_wpm: int = 140
+    target_wpm: int = 170  # empirically Kokoro's actual speaking pace, not the ~140 wpm often cited for narration
+    story_level: str = "A2-B1"  # default CEFR level; override per-run with `generate --level`
 
     video_width: int = 1920
     video_height: int = 1080

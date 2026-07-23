@@ -13,6 +13,7 @@ from storyvid.models import StoryPlan
 from storyvid.run_context import RunContext
 from storyvid.settings import settings
 from storyvid.youtube.auth import get_credentials
+from storyvid.youtube.description_builder import build_final_description
 
 console = Console()
 
@@ -48,10 +49,11 @@ def upload_video(
     body = {
         "snippet": {
             "title": plan.title[:100],
-            "description": plan.description,
+            "description": build_final_description(plan),
             "tags": plan.tags,
             "categoryId": CATEGORY_ID_EDUCATION,
             "defaultLanguage": "en",
+            "defaultAudioLanguage": "en",
         },
         "status": {
             "privacyStatus": privacy_status or settings.default_privacy_status,
@@ -75,16 +77,40 @@ def upload_video(
     return {"video_id": video_id, "url": f"https://youtu.be/{video_id}", "response": response}
 
 
+def set_thumbnail(video_id: str, thumbnail_path: Path) -> bool:
+    """Upload a custom thumbnail for an already-uploaded video. Returns True on success.
+
+    Non-fatal on failure (e.g. the channel isn't phone-verified for custom thumbnails) -
+    the video itself is already live either way, so callers should warn and continue.
+    """
+    try:
+        creds = get_credentials()
+        youtube = build("youtube", "v3", credentials=creds)
+        youtube.thumbnails().set(videoId=video_id, media_body=MediaFileUpload(str(thumbnail_path))).execute()
+        console.print("[bold green]Custom thumbnail set.[/bold green]")
+        return True
+    except HttpError as e:
+        console.print(
+            f"[yellow]Could not set custom thumbnail (video uploaded fine regardless): {e}. "
+            f"Custom thumbnails require your YouTube channel to be phone-verified: "
+            f"https://www.youtube.com/verify[/yellow]"
+        )
+        return False
+
+
 def run_upload_stage(
     plan: StoryPlan, ctx: RunContext, privacy_status: str | None = None, force: bool = False
 ) -> dict:
     if ctx.upload_result_path.exists() and not force:
         console.print("[dim]Video already uploaded for this run, skipping (use --force-upload).[/dim]")
-        return json.loads(ctx.upload_result_path.read_text(encoding="utf-8"))
+        result = json.loads(ctx.upload_result_path.read_text(encoding="utf-8"))
+    else:
+        result = upload_video(plan, ctx.final_video_path, privacy_status)
+        ctx.upload_result_path.write_text(
+            json.dumps({"video_id": result["video_id"], "url": result["url"]}, indent=2), encoding="utf-8"
+        )
 
-    result = upload_video(plan, ctx.final_video_path, privacy_status)
+    if ctx.thumbnail_path.exists():
+        set_thumbnail(result["video_id"], ctx.thumbnail_path)
 
-    ctx.upload_result_path.write_text(
-        json.dumps({"video_id": result["video_id"], "url": result["url"]}, indent=2), encoding="utf-8"
-    )
     return result
