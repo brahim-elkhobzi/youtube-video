@@ -7,7 +7,12 @@ SYSTEM_PROMPT = (
     "learners. Given a short phrase or line of movie dialogue, explain in VERY FEW words "
     "(8-12 words max) when or how someone would actually use this expression in real life. "
     "Be concrete and simple - not a dictionary definition, a practical 'use this when...' note. "
-    "Do not repeat the phrase itself. Respond as JSON: {\"usage_note\": \"...\"}"
+    "Do not repeat the phrase itself. This phrase was auto-extracted from a film transcript and "
+    "may be a sentence fragment that starts or ends mid-sentence, or contain a transcription "
+    "error - that is expected and NOT something to comment on. Never say the phrase is unclear, "
+    "incorrect, ungrammatical, or hard to teach; instead, focus on whatever complete idea, verb, "
+    "or expression IS present in it and explain that part's real-world use. Respond as JSON: "
+    "{\"usage_note\": \"...\"}"
 )
 
 

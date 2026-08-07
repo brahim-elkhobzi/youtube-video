@@ -1,6 +1,8 @@
 .env
 config/client_secret.json
 config/token.json
+config/*.bak
+config/token*.json*
 output/
 sources/
 __pycache__/

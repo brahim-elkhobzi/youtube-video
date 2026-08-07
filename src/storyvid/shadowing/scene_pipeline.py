@@ -6,6 +6,7 @@ from storyvid.settings import settings
 from storyvid.shadowing import clipper, intro_outro, titlecard
 from storyvid.shadowing.film_library import find_film
 from storyvid.shadowing.models import RepeatClip, ScenePhraseItem, ScenePlan
+from storyvid.shadowing.phrase_explainer import explain_phrase
 from storyvid.shadowing.scene_context import SceneContext
 from storyvid.shadowing.scene_selector import select_scene_phrases
 from storyvid.shadowing.youtube_meta import build_scene_description, build_scene_tags, build_scene_title
@@ -119,11 +120,24 @@ def run_shadow_scene(
                     repeat.status = "failed"
                 ctx.save_plan(plan)
 
+        if force_titlecard or item.usage_status != "done":
+            console.print(f"Phrase {phrase_idx + 1}/{len(plan.phrases)}: generating usage note...")
+            try:
+                item.usage_note = explain_phrase(item.match.quote_text)
+                item.usage_status = "done"
+            except Exception as e:
+                # Best-effort - the stress/rhythm card below is still worth having without a
+                # usage note, so a failed/unreachable LLM call shouldn't block the phrase.
+                console.print(f"[yellow]Phrase {phrase_idx + 1} usage note failed (continuing without it): {e}[/yellow]")
+                item.usage_status = "failed"
+            ctx.save_plan(plan)
+
         stress_path = ctx.phrase_stress_path(phrase_idx)
         if force_titlecard or item.stress_status != "done" or not stress_path.exists():
             console.print(f"Phrase {phrase_idx + 1}/{len(plan.phrases)}: rendering stress/rhythm card...")
             try:
-                titlecard.render_card_video(titlecard.compose_stress_card(item.match.quote_text), stress_path)
+                card = titlecard.compose_stress_card(item.match.quote_text, item.usage_note)
+                titlecard.render_card_video(card, stress_path)
                 item.stress_path = str(stress_path)
                 item.stress_status = "done"
             except Exception as e:

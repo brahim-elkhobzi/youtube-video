@@ -17,6 +17,7 @@ TEXT_COLOR = (255, 255, 255)
 ACCENT_COLOR = (168, 50, 210)  # matches thumbnail/compositor.py's badge color for a consistent channel look
 STRESS_COLOR = (255, 221, 0)  # matches the shadowing caption's yellow, for visual continuity
 UNSTRESSED_COLOR = (130, 130, 130)
+USAGE_NOTE_COLOR = (255, 140, 0)
 
 
 def blank_card() -> Image.Image:
@@ -169,7 +170,7 @@ def compose_stress_card(phrase: str, usage_note: str | None = None) -> bytes:
         y += round(usage_font.size * 0.6)
         for line in usage_lines:
             line_w = draw.textlength(line, font=usage_font)
-            draw.text(((w - line_w) / 2, y), line, font=usage_font, fill=UNSTRESSED_COLOR)
+            draw.text(((w - line_w) / 2, y), line, font=usage_font, fill=USAGE_NOTE_COLOR)
             y += usage_line_h
 
     out = io.BytesIO()

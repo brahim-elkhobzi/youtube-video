@@ -91,6 +91,15 @@ def upload_video(
     return upload_video_raw(plan.title, build_final_description(plan), plan.tags, video_path, privacy_status)
 
 
+def delete_video(video_id: str) -> None:
+    """Permanently delete a video from YouTube. Irreversible - unlike setting privacyStatus to
+    private, there is no undo. Callers should confirm with the user before calling this."""
+    creds = get_credentials()
+    youtube = build("youtube", "v3", credentials=creds)
+    youtube.videos().delete(id=video_id).execute()
+    console.print(f"[bold red]Deleted:[/bold red] https://youtu.be/{video_id}")
+
+
 def set_thumbnail(video_id: str, thumbnail_path: Path) -> bool:
     """Upload a custom thumbnail for an already-uploaded video. Returns True on success.
 

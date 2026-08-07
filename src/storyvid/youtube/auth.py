@@ -10,7 +10,7 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 
 from storyvid.settings import settings
 
-SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
+SCOPES = ["https://www.googleapis.com/auth/youtube"]  # full manage - needed for videos.delete, not just upload
 
 
 def get_credentials() -> Credentials:
