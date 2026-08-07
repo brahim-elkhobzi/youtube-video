@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from storyvid.models import StoryPlan
+from storyvid.models import StoryPlan, WordTiming
 from storyvid.video.kenburns import LEAD_PAD_SEC
 
 MAX_WORDS_PER_LINE = 8
@@ -15,6 +15,26 @@ class CaptionWord:
     word: str
     abs_start: float
     abs_end: float
+
+
+def group_word_timings(words: list[WordTiming]) -> list[list[WordTiming]]:
+    """Group a flat, single-timeline list of WordTiming into short (~MAX_WORDS_PER_LINE) caption
+    lines, breaking on sentence-ending punctuation where possible. Unlike build_caption_groups
+    below, this isn't wired to StoryPlan/Scene absolute-timeline conversion - it just groups
+    whatever word list it's given (a whole scene, a film-transcript window, one rendered clip's
+    full spoken content), so shadowing/scene_selector.py and shadowing/clipper.py can both use it.
+    """
+    groups: list[list[WordTiming]] = []
+    current: list[WordTiming] = []
+    for w in words:
+        current.append(w)
+        ends_sentence = w.word.endswith(SENTENCE_END_CHARS)
+        if len(current) >= MAX_WORDS_PER_LINE or (ends_sentence and len(current) >= MIN_WORDS_BEFORE_SENTENCE_BREAK):
+            groups.append(current)
+            current = []
+    if current:
+        groups.append(current)
+    return groups
 
 
 def build_caption_groups(plan: StoryPlan) -> list[list[CaptionWord]]:

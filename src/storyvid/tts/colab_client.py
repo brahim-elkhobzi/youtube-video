@@ -15,13 +15,17 @@ REQUEST_TIMEOUT_SEC = 120
     retry=retry_if_exception_type((requests.ConnectionError, requests.Timeout)),
     reraise=True,
 )
-def synthesize_wav_bytes(text: str, voice: str | None = None) -> bytes:
+def synthesize_wav_bytes(text: str, voice: str | None = None, speed: float | None = None) -> bytes:
     base_url = require_colab_url()
 
     try:
         response = requests.post(
             f"{base_url}/tts",
-            json={"text": text, "voice": voice or settings.kokoro_voice},
+            json={
+                "text": text,
+                "voice": voice or settings.kokoro_voice,
+                "speed": speed if speed is not None else settings.kokoro_speed,
+            },
             timeout=REQUEST_TIMEOUT_SEC,
         )
     except requests.ConnectionError as e:

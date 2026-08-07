@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 class WordTiming(BaseModel):
     word: str
-    start: float  # seconds, relative to the start of the scene's audio
+    start: float  # seconds, relative to the start of the containing audio/video clip
     end: float
 
 

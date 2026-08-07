@@ -13,11 +13,11 @@ from storyvid.video.ffmpeg_utils import ffprobe_duration_sec
 console = Console()
 
 
-def synthesize_scene(scene: Scene, ctx: RunContext) -> None:
+def synthesize_scene(scene: Scene, ctx: RunContext, speed: float | None = None) -> None:
     audio_path = ctx.scene_audio_path(scene.index)
     alignment_path = ctx.scene_alignment_path(scene.index)
 
-    audio_bytes = synthesize_wav_bytes(scene.narration_text)
+    audio_bytes = synthesize_wav_bytes(scene.narration_text, speed=speed)
     audio_path.write_bytes(audio_bytes)
 
     duration = ffprobe_duration_sec(audio_path)
@@ -32,7 +32,7 @@ def synthesize_scene(scene: Scene, ctx: RunContext) -> None:
     scene.audio_status = "done"
 
 
-def run_tts_stage(plan: StoryPlan, ctx: RunContext, force: bool = False) -> list[int]:
+def run_tts_stage(plan: StoryPlan, ctx: RunContext, force: bool = False, speed: float | None = None) -> list[int]:
     """Generate scene narration. Returns the list of scene indices that failed."""
     failed_indices: list[int] = []
 
@@ -43,7 +43,7 @@ def run_tts_stage(plan: StoryPlan, ctx: RunContext, force: bool = False) -> list
             continue
         console.print(f"Scene {scene.index}: generating narration ({len(scene.narration_text.split())} words)...")
         try:
-            synthesize_scene(scene, ctx)
+            synthesize_scene(scene, ctx, speed=speed)
         except Exception as e:
             scene.audio_status = "failed"
             console.print(f"[red]Scene {scene.index}: TTS failed: {e}[/red]")

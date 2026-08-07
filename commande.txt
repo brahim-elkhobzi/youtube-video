@@ -81,3 +81,106 @@ upload_result.json   - video_id + URL once uploaded
 
 Hand-edit script.json's title/description/tags/seo_hashtags before a resume+upload if you want
 custom wording - the upload stage always reads whatever is currently saved in that file.
+
+
+8) Instagram Reel - vertical Arabic Dostoevsky quote + illustration + your music (no upload)
+------------------------------------------------------------------------------------------------
+./.venv/Scripts/storyvid.exe reel "suffering" --music assets/placeholder_ambient.mp3
+
+- The seed ("suffering") is optional - a keyword to bias which quote gets picked; omit it for a
+  random quote.
+- --music is required: path to your own royalty-free track (mp3/wav/m4a). Swap the placeholder
+  for a real track before actually posting.
+- --duration 20          reel length in seconds (default: 18)
+- --quote-index 2         pick a specific quote by its index instead of randomly/by seed
+- --force-image           regenerate the illustration + text overlay
+- --force-video           re-render just the video
+- --run-id <id>           target an EXISTING reel run instead of creating a new one - required
+                          if you want to swap music/duration without redoing the
+                          translation+illustration (each plain "reel" call otherwise always
+                          starts a brand new run with a new random quote)
+
+No narration/TTS (Kokoro doesn't support Arabic) and no auto-posting - this only builds the
+.mp4 locally at output/reels/<run_id>/reel.mp4; you post it to Instagram yourself.
+
+e.g. swap in your real music on an existing reel, without regenerating the illustration/translation:
+./.venv/Scripts/storyvid.exe reel --run-id 20260723T111651Z-suffering --music "C:\path\to\your\real_track.mp3" --force-video
+
+
+
+hadi hya command
+
+./.venv/Scripts/storyvid.exe generate "old man and his wif live simple live in farm with animals" --dry-run --level A1
+
+
+
+push into youtub 
+./.venv/Scripts/storyvid.exe resume 20260805T132248Z-build-hug-beautifull-house-in-forest-lik --privacy public
+
+
+
+9) Shadowing - 5 phrases, each shown in 3 different public-domain movie clips
+------------------------------------------------------------------------------------
+./.venv/Scripts/storyvid.exe shadow
+
+Optional flags:
+  --phrase "I hate you"    specific phrase to include (repeatable, up to --phrases count);
+                           the curated phrase bank fills any remaining slots randomly
+  --phrases 5              how many phrases in the video (default: 5)
+  --clips-per-phrase 3     movie clips per phrase (default: 3)
+  --seed "some-word"       reproducible random phrase selection
+  --run-id <id>            resume an existing shadow run
+  --force-render           re-render clips even if already done
+  --force-titlecard        re-render title cards even if already done
+
+e.g. with specific phrases instead of random ones:
+./.venv/Scripts/storyvid.exe shadow --phrase "I hate you" --phrase "I don't know"
+
+Output: output/shadowing/<run_id>/final.mp4
+No auto-upload - only pulls from the curated public-domain film list
+(src/storyvid/shadowing/film_library.py).
+
+
+10) Shadow-scene - one 5-minute scene from ONE movie, each line slow then normal speed
+------------------------------------------------------------------------------------------
+./.venv/Scripts/storyvid.exe shadow-scene "His Girl Friday"
+
+Optional flags:
+  --window-sec 300         length of the scene window in seconds (default: 300 = 5 min)
+  --speed 0.7               slow-playback factor, e.g. 0.7 = 70% speed (default: 0.75)
+  --run-id <id>             resume an existing shadow-scene run
+  --force-render            re-render clips even if already done
+  --force-titlecard         re-render title/movie cards even if already done
+
+FILM must match a title (partial ok) or archive_id from the curated library - run this to see
+what's available:
+./.venv/Scripts/storyvid.exe shadow-scene --help    # (library itself is in shadowing/film_library.py)
+
+The tool auto-picks the densest-dialogue window in the film (not just the first 5 minutes,
+which is usually credits) - first run on a given film downloads it + transcribes the full audio
+with Whisper, which can take 10-30+ minutes on CPU; every run after that reuses the cache.
+
+Output: output/shadow_scene/<run_id>/final.mp4
+
+
+11) Shadow-repeat - N phrases from ANYWHERE in one movie, each repeated several times
+------------------------------------------------------------------------------------------
+./.venv/Scripts/storyvid.exe shadow-repeat "His Girl Friday"
+
+Unlike shadow-scene (all dialogue within one continuous window), this picks N phrases spread
+across the WHOLE film, then plays each one back-to-back several times - default: slow, slow,
+normal - instead of once slow then once normal.
+
+Optional flags:
+  --phrases 5                     how many phrases, picked from anywhere in the film (default: 5)
+  --speed 0.75 --speed 0.75 --speed 1.0   repeatable, one speed per repeat in order
+                                           (default if omitted: 0.75 0.75 1.0 - i.e. 3 repeats)
+  --run-id <id>                   resume an existing shadow-repeat run
+  --force-render                  re-render clips even if already done
+  --force-titlecard               re-render title/movie cards even if already done
+
+FILM matches a title (partial ok) or archive_id from the curated library, same as shadow-scene.
+First run on a given film downloads + transcribes it (10-30+ min on CPU), cached forever after.
+
+Output: output/shadow_repeat/<run_id>/final.mp4
+

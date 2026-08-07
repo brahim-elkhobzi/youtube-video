@@ -4,7 +4,7 @@ import json
 
 from storyvid.models import Scene, StoryPlan
 from storyvid.settings import settings
-from storyvid.story.openrouter_client import chat_json
+from storyvid.story.openrouter_client import chat_json, parse_json_defensive
 from storyvid.story.prompt_templates import (
     TRIM_SYSTEM_PROMPT,
     USER_PROMPT_TEMPLATE,
@@ -14,22 +14,6 @@ from storyvid.story.prompt_templates import (
 
 MAX_TRIM_RETRIES = 2
 BAND_FRACTION = 0.12  # +/- 12% around the target is acceptable
-
-
-def _parse_json_defensive(raw: str) -> dict:
-    raw = raw.strip()
-    if raw.startswith("```"):
-        raw = raw.strip("`")
-        if raw.startswith("json"):
-            raw = raw[4:]
-    try:
-        return json.loads(raw)
-    except json.JSONDecodeError as e:
-        start = raw.find("{")
-        end = raw.rfind("}")
-        if start != -1 and end != -1 and end > start:
-            return json.loads(raw[start : end + 1])
-        raise RuntimeError(f"Could not parse LLM JSON output: {e}") from e
 
 
 def _word_count(scenes: list[Scene]) -> int:
@@ -56,7 +40,7 @@ def generate_story_plan(prompt: str, level: str | None = None) -> StoryPlan:
         wpm=settings.target_wpm,
     )
     raw = chat_json(build_system_prompt(level), user_prompt)
-    data = _parse_json_defensive(raw)
+    data = parse_json_defensive(raw)
 
     scenes = [
         Scene(

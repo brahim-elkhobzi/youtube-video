@@ -69,6 +69,7 @@ def run_generate(
     force_upload: bool = False,
     force_thumbnail: bool = False,
     level: str | None = None,
+    speed: float | None = None,
     run_id: str | None = None,
 ) -> RunContext:
     ctx = RunContext(run_id) if run_id else RunContext.create(prompt)
@@ -87,7 +88,7 @@ def run_generate(
     run_thumbnail_stage(plan, ctx, force=force_thumbnail)
     ctx.save_story_plan(plan)
 
-    failed_scenes = run_tts_stage(plan, ctx, force=force_audio)
+    failed_scenes = run_tts_stage(plan, ctx, force=force_audio, speed=speed)
     if failed_scenes:
         console.print("[red]Stopping: fix the narration failures above, then re-run this same run to retry.[/red]")
         return ctx

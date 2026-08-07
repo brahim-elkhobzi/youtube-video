@@ -14,13 +14,19 @@ REQUEST_TIMEOUT_SEC = 180
     retry=retry_if_exception_type((requests.ConnectionError, requests.Timeout)),
     reraise=True,
 )
-def generate_image_png_bytes(prompt: str) -> bytes:
+def generate_image_png_bytes(prompt: str, width: int | None = None, height: int | None = None) -> bytes:
     base_url = require_colab_url()
+
+    payload: dict[str, str | int] = {"prompt": prompt}
+    if width is not None:
+        payload["width"] = width
+    if height is not None:
+        payload["height"] = height
 
     try:
         response = requests.post(
             f"{base_url}/image",
-            json={"prompt": prompt},
+            json=payload,
             timeout=REQUEST_TIMEOUT_SEC,
         )
     except requests.ConnectionError as e:
