@@ -50,12 +50,19 @@ class ShadowingPlan(BaseModel):
     final_video_path: str | None = None
 
 
+class RepeatClip(BaseModel):
+    speed: float  # e.g. 0.75 for a slow pass, 1.0 for normal
+    status: str = "pending"  # pending|done|failed
+    clip_path: str | None = None
+
+
 class ScenePhraseItem(BaseModel):
     match: QuoteMatch  # one line of dialogue within the chosen scene window (not a cross-film search hit)
-    slow_render_status: str = "pending"  # pending|done|failed
-    normal_render_status: str = "pending"  # pending|done|failed
-    slow_clip_path: str | None = None
-    normal_clip_path: str | None = None
+    repeats: list[RepeatClip] = Field(default_factory=list)  # one entry per plan.speeds, in order
+    usage_status: str = "pending"  # pending|done|failed - LLM-generated "when to use this" note; best-effort
+    usage_note: str | None = None
+    stress_status: str = "pending"  # pending|done|failed - stress/rhythm explanation card, shown after the clips
+    stress_path: str | None = None
 
 
 class ScenePlan(BaseModel):
@@ -64,19 +71,16 @@ class ScenePlan(BaseModel):
     film_year: int
     window_start_sec: float
     window_end_sec: float
-    speed: float  # slow-playback factor applied to each phrase's first pass, e.g. 0.75
+    speeds: list[float]  # e.g. [0.75, 0.75, 1.0] - one speed per repeat, in playback order
     phrases: list[ScenePhraseItem] = Field(default_factory=list)
     intro: StageStatus = Field(default_factory=StageStatus)
     movie_card: StageStatus = Field(default_factory=StageStatus)
     outro: StageStatus = Field(default_factory=StageStatus)
     assembly: StageStatus = Field(default_factory=StageStatus)
     final_video_path: str | None = None
-
-
-class RepeatClip(BaseModel):
-    speed: float  # e.g. 0.75 for a slow pass, 1.0 for normal
-    status: str = "pending"  # pending|done|failed
-    clip_path: str | None = None
+    upload: StageStatus = Field(default_factory=StageStatus)
+    youtube_video_id: str | None = None
+    youtube_url: str | None = None
 
 
 class RepeatPhraseItem(BaseModel):

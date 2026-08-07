@@ -161,24 +161,31 @@ def shadow(
 def shadow_scene(
     film: str = typer.Argument(..., help="Film to use - title (partial match ok) or archive.org id, from the curated library"),
     window_sec: float = typer.Option(None, "--window-sec", help="Length of the scene window in seconds (default: 300 = 5 minutes)"),
-    speed: float = typer.Option(None, "--speed", help="Slow-playback speed factor, e.g. 0.75 for 75% speed (default: 0.75)"),
+    speed: list[float] = typer.Option(
+        [], "--speed", help="Repeatable, one per repeat in order, e.g. --speed 0.75 --speed 0.75 --speed 1.0 (default: 0.75 0.75 1.0)"
+    ),
     run_id: str = typer.Option(None, "--run-id", help="Resume an existing shadow-scene run instead of creating a new one"),
     force_render: bool = typer.Option(False, "--force-render", help="Re-render clips even if already done"),
     force_titlecard: bool = typer.Option(False, "--force-titlecard", help="Re-render title/movie cards even if already done"),
+    privacy: str = typer.Option(None, "--privacy", help="Upload to YouTube with this privacy status: private, unlisted, or public (omit to skip upload)"),
 ) -> None:
-    """Take one continuous dialogue-dense scene from a public-domain movie, caption it, and play
-    each line slow then at natural speed - a shadowing drill over one real scene, not a
-    cross-movie phrase comparison (that's the `shadow` command).
+    """Take one continuous dialogue-dense scene from a public-domain movie, caption each line,
+    and play it repeated several times (default: slow, slow, normal) - a shadowing drill over
+    one real scene, not a cross-movie phrase comparison (that's the `shadow` command).
     """
-    if speed is not None and not (0.5 <= speed <= 1.0):
-        raise typer.BadParameter("speed must be between 0.5 and 1.0 (use 1.0 for no slowdown)")
+    for s in speed:
+        if not (0.1 <= s <= 2.0):
+            raise typer.BadParameter(f"--speed values must be between 0.1 and 2.0 (got {s})")
+    if privacy and privacy not in {"private", "unlisted", "public"}:
+        raise typer.BadParameter("privacy must be one of: private, unlisted, public")
     run_shadow_scene(
         film_query=film,
         run_id=run_id,
         window_sec=window_sec,
-        speed=speed,
+        speeds=list(speed),
         force_render=force_render,
         force_titlecard=force_titlecard,
+        privacy_status=privacy,
     )
 
 

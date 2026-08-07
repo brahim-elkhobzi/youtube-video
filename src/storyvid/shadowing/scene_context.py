@@ -43,11 +43,14 @@ class SceneContext:
     def final_video_path(self) -> Path:
         return self.root / "final.mp4"
 
-    def phrase_clip_path(self, index: int, speed_label: str) -> Path:
-        return self.root / f"phrase_{index:03d}_{speed_label}.mp4"
+    def phrase_clip_path(self, index: int, repeat_index: int) -> Path:
+        return self.root / f"phrase_{index:03d}_repeat_{repeat_index:02d}.mp4"
 
-    def phrase_ass_path(self, index: int, speed_label: str) -> Path:
-        return self.root / f"phrase_{index:03d}_{speed_label}.ass"
+    def phrase_ass_path(self, index: int, repeat_index: int) -> Path:
+        return self.root / f"phrase_{index:03d}_repeat_{repeat_index:02d}.ass"
+
+    def phrase_stress_path(self, index: int) -> Path:
+        return self.root / f"phrase_{index:03d}_stress.mp4"
 
     def load_plan(self) -> ScenePlan | None:
         if self.plan_path.exists():

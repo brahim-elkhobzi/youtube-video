@@ -70,16 +70,34 @@ def select_scene_phrases(
     window = _find_best_window(transcript, film_duration, window_sec, edge_buffer_sec)
     phrase_groups = _group_into_phrases(transcript, window)
 
+    # Consecutive groups here are directly adjacent in the source dialogue (they partition one
+    # continuous window), so a fixed +/-1s pad on both sides routinely eats into the neighboring
+    # phrase's own words - the tail of clip N then replays as the head of clip N+1, showing the
+    # same footage/dialogue twice in a row. Precompute a single shared cut point at the midpoint
+    # of each inter-phrase silence gap, so both sides split that gap instead of each
+    # independently claiming the whole thing (which still overlapped, just one boundary short of
+    # the neighbor's own words instead of zero).
+    gap_midpoints = [
+        (phrase_groups[i][-1].end + phrase_groups[i + 1][0].start) / 2 for i in range(len(phrase_groups) - 1)
+    ]
+
     matches: list[QuoteMatch] = []
-    for group in phrase_groups:
+    for idx, group in enumerate(phrase_groups):
         if not group:
             continue
-        clip_start = max(0.0, group[0].start - settings.shadowing_clip_pad_before_sec)
-        clip_end = group[-1].end + settings.shadowing_clip_pad_after_sec
 
-        # Caption every word actually spoken within the padded clip span, not just this
-        # phrase's own group - the ~1s lead-in/lead-out padding can dip into a neighboring
-        # phrase's words, and those should still be subtitled rather than shown silently.
+        clip_start = max(0.0, group[0].start - settings.shadowing_clip_pad_before_sec)
+        if idx > 0:
+            clip_start = max(clip_start, gap_midpoints[idx - 1])
+        clip_start = min(clip_start, group[0].start)  # never cut into this phrase's own first word
+
+        clip_end = group[-1].end + settings.shadowing_clip_pad_after_sec
+        if idx + 1 < len(phrase_groups):
+            clip_end = min(clip_end, gap_midpoints[idx])
+        clip_end = max(clip_end, group[-1].end)  # never cut into this phrase's own last word
+
+        # Caption every word actually spoken within the (now neighbor-bounded) clip span, not
+        # just this phrase's own group - covers any silence-gap padding that still made it in.
         spoken_in_clip = [w for w in transcript if clip_start <= w.start < clip_end]
 
         matches.append(

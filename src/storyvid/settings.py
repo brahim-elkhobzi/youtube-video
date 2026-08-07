@@ -49,7 +49,7 @@ class Settings(BaseSettings):
 
     shadow_scene_window_sec: float = 300.0  # 5 minutes
     shadow_scene_edge_buffer_sec: float = 180.0  # skip this much at the start/end when picking a window (credits)
-    shadow_scene_speed: float = 0.75  # slow-playback factor for each phrase's first pass
+    shadow_scene_speeds: list[float] = [0.75, 0.75, 1.0]  # one speed per repeat, in playback order
     shadow_scene_max_phrases: int = 60  # cap so a mis-segmented transcript can't blow up render time/video length
 
     shadow_repeat_num_phrases: int = 5  # phrases picked from anywhere in the film (not one window)

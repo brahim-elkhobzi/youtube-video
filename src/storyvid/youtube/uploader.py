@@ -38,19 +38,25 @@ def _next_chunk_with_retry(request):
     return request.next_chunk()
 
 
-def upload_video(
-    plan: StoryPlan,
+def upload_video_raw(
+    title: str,
+    description: str,
+    tags: list[str],
     video_path: Path,
     privacy_status: str | None = None,
 ) -> dict:
+    """Core resumable-upload call, independent of StoryPlan - used directly by content types
+    that don't have a StoryPlan (e.g. shadowing/youtube_meta.py), and by upload_video() below
+    for the main pipeline.
+    """
     creds = get_credentials()
     youtube = build("youtube", "v3", credentials=creds)
 
     body = {
         "snippet": {
-            "title": plan.title[:100],
-            "description": build_final_description(plan),
-            "tags": plan.tags,
+            "title": title[:100],
+            "description": description,
+            "tags": tags,
             "categoryId": CATEGORY_ID_EDUCATION,
             "defaultLanguage": "en",
             "defaultAudioLanguage": "en",
@@ -64,7 +70,7 @@ def upload_video(
     media = MediaFileUpload(str(video_path), chunksize=CHUNK_SIZE, resumable=True, mimetype="video/mp4")
     request = youtube.videos().insert(part="snippet,status", body=body, media_body=media)
 
-    console.print(f"Uploading '{plan.title}' to YouTube ({body['status']['privacyStatus']})...")
+    console.print(f"Uploading '{title}' to YouTube ({body['status']['privacyStatus']})...")
     response = None
     while response is None:
         status, response = _next_chunk_with_retry(request)
@@ -75,6 +81,14 @@ def upload_video(
     console.print(f"[bold green]Uploaded:[/bold green] https://youtu.be/{video_id}")
 
     return {"video_id": video_id, "url": f"https://youtu.be/{video_id}", "response": response}
+
+
+def upload_video(
+    plan: StoryPlan,
+    video_path: Path,
+    privacy_status: str | None = None,
+) -> dict:
+    return upload_video_raw(plan.title, build_final_description(plan), plan.tags, video_path, privacy_status)
 
 
 def set_thumbnail(video_id: str, thumbnail_path: Path) -> bool:
