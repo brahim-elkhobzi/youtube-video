@@ -99,6 +99,45 @@ def build_ass_content(plan: StoryPlan) -> str:
     return header + _dialogue_lines(groups)
 
 
+def _plain_dialogue_lines(groups: list[list[CaptionWord]]) -> str:
+    lines = []
+    for group in groups:
+        start = _format_ass_time(group[0].abs_start)
+        end = _format_ass_time(group[-1].abs_end)
+        text = " ".join(w.word for w in group)
+        lines.append(f"Dialogue: 0,{start},{end},Default,,0,0,0,,{text}\n")
+    return "".join(lines)
+
+
+def build_audiobook_ass_content(groups: list[list[CaptionWord]], width: int, height: int) -> str:
+    """Standalone ASS builder for audiobook/clip_render.py's per-chunk clips: reuses the main
+    pipeline's plain white-text/semi-transparent-box style (ASS_HEADER_TEMPLATE) - continuous
+    long-form reading wants plain readable subtitles, not the shadowing/ package's yellow
+    "impact caption" emphasis style. Takes pre-built groups directly (like
+    build_shadowing_ass_content below) since audiobook chunks have no StoryPlan/Scene to convert
+    absolute timing from.
+
+    Deliberately renders PLAIN whole-line text with no \\k karaoke word-by-word color
+    progression, unlike build_ass_content/build_shadowing_ass_content: confirmed 2026-08-12 that
+    libass's per-word \\k highlight renders incorrectly against this feature's static
+    `-loop 1` looped-image video source (clip_render.py) - the highlighted word range froze for
+    several seconds at a time instead of advancing word-by-word, verified via a continuous
+    frame-by-frame decode sequence (not a seek artifact). Nothing else in this codebase combines
+    progressive \\k color with a looped-image source (the main pipeline burns captions onto real
+    Ken Burns video; shadowing's \\k never produces a visible color change since its Primary/
+    Secondary colors are identical by design), so this is scoped to audiobook only. Line-level
+    timing (which line of text is shown when) is unaffected and confirmed correct - only the
+    within-line per-word color highlight was broken.
+    """
+    header = ASS_HEADER_TEMPLATE.format(
+        width=width,
+        height=height,
+        fontsize=max(36, height // 18),
+        marginv=max(40, height // 15),
+    )
+    return header + _plain_dialogue_lines(groups)
+
+
 def build_shadowing_ass_content(groups: list[list[CaptionWord]], width: int, height: int, emphasis_scale: float) -> str:
     """Build a standalone ASS file for shadowing/clipper.py's clips: yellow bold text with a
     black outline overlaid directly on the video (no box, no dedicated bar - unlike

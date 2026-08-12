@@ -13,6 +13,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+from storyvid.audiobook.pipeline import list_chapters, run_audiobook
 from storyvid.pipeline import run_generate
 from storyvid.reels.pipeline import run_reel
 from storyvid.run_context import RunContext
@@ -214,6 +215,45 @@ def shadow_repeat(
         speeds=list(speed),
         force_render=force_render,
         force_titlecard=force_titlecard,
+    )
+
+
+@app.command()
+def audiobook(
+    book: str = typer.Argument(..., help="Book to narrate - title (partial match ok) or Gutenberg id, from the curated public-domain library"),
+    chapter: int = typer.Option(None, "--chapter", help="Which detected chapter to narrate (1-indexed). Required unless --list-chapters."),
+    list_chapters_flag: bool = typer.Option(False, "--list-chapters", help="Print the book's detected chapters and exit - no TTS, no video"),
+    voice: str = typer.Option(None, "--voice", help="Gemini TTS voice name (default: settings.gemini_tts_voice)"),
+    run_id: str = typer.Option(None, "--run-id", help="Resume an existing audiobook run instead of creating a new one"),
+    force_audio: bool = typer.Option(False, "--force-audio"),
+    force_clips: bool = typer.Option(False, "--force-clips"),
+    force_cover: bool = typer.Option(False, "--force-cover"),
+    force_assembly: bool = typer.Option(False, "--force-assembly"),
+    max_chunks: int = typer.Option(None, "--max-chunks", help="Debug/smoke-test only: cap the number of chunks on a NEW run"),
+    privacy: str = typer.Option(None, "--privacy", help="Upload to YouTube with this privacy status: private, unlisted, or public (omit to skip upload)"),
+) -> None:
+    """Generate a long-form AI-narrated audiobook video for one chapter of a public-domain book
+    (Project Gutenberg): static title-card background, burned-in captions. Sourced only from the
+    curated public-domain library (src/storyvid/audiobook/book_library.py).
+    """
+    if list_chapters_flag:
+        list_chapters(book)
+        return
+    if chapter is None:
+        raise typer.BadParameter("--chapter is required (or pass --list-chapters to see what's available)")
+    if privacy and privacy not in {"private", "unlisted", "public"}:
+        raise typer.BadParameter("privacy must be one of: private, unlisted, public")
+    run_audiobook(
+        book_query=book,
+        chapter=chapter,
+        voice=voice,
+        run_id=run_id,
+        force_audio=force_audio,
+        force_clips=force_clips,
+        force_cover=force_cover,
+        force_assembly=force_assembly,
+        max_chunks=max_chunks,
+        privacy_status=privacy,
     )
 
 

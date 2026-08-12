@@ -55,6 +55,17 @@ class Settings(BaseSettings):
     shadow_repeat_num_phrases: int = 5  # phrases picked from anywhere in the film (not one window)
     shadow_repeat_speeds: list[float] = [0.75, 0.75, 1.0]  # one speed per repeat, in playback order
 
+    gemini_api_key: str = ""
+    gemini_tts_model: str = "gemini-2.5-flash-preview-tts"
+    gemini_tts_voice: str = "Kore"
+
+    audiobook_chunk_target_words: int = 350  # ~2.1 min at target_wpm, well under Gemini TTS's quality-drift threshold
+    audiobook_chunk_max_words: int = 500  # hard cap; a single overlong sentence may still exceed this rather than being split mid-sentence
+    audiobook_video_width: int = 1920
+    audiobook_video_height: int = 1080
+    audiobook_video_fps: int = 30
+    audiobook_source_cache_dir: str = "sources/pd_books"  # shared across runs, not per-run under output/
+
     output_dir: str = "output"
 
     def resolved_path(self, relative: str) -> Path:

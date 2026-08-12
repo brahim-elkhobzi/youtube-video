@@ -22,6 +22,8 @@ dependencies = [
     "pillow>=10.0",
     "arabic-reshaper>=3.0",
     "python-bidi>=0.4,<1.0",
+    "langdetect>=1.0.9",
+    "google-genai>=1.0",
 ]
 
 [project.scripts]

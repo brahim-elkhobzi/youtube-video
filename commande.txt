@@ -184,3 +184,49 @@ First run on a given film downloads + transcribes it (10-30+ min on CPU), cached
 
 Output: output/shadow_repeat/<run_id>/final.mp4
 
+
+12) Audiobook - AI-narrated video of ONE chapter of a public-domain book (Gemini TTS)
+------------------------------------------------------------------------------------------
+Books only come from the curated public-domain library (src/storyvid/audiobook/book_library.py)
+- Pride and Prejudice, Frankenstein, Alice's Adventures in Wonderland, Dracula, Moby-Dick,
+The Adventures of Sherlock Holmes, The Great Gatsby. One video = one chapter, never a whole book
+in one run.
+
+Step 1 - see what chapters exist before generating anything (cheap, no TTS):
+./.venv/Scripts/storyvid.exe audiobook "alice" --list-chapters
+
+Step 2 - generate one chapter:
+./.venv/Scripts/storyvid.exe audiobook "alice" --chapter 1
+
+Optional flags:
+  --voice Kore              Gemini TTS voice name (default: settings.gemini_tts_voice/Kore)
+  --run-id <id>             resume an existing run instead of starting a new one - REQUIRED to
+                            pick back up after a failure (e.g. hit the API quota mid-chapter);
+                            already-done chunks are skipped automatically, nothing is redone
+  --max-chunks 3            debug/smoke-test only: cap chunk count on a NEW run, so a test costs
+                            minutes not the full chapter's length - omit for a real/full render
+  --force-audio             re-synthesize narration even if already done
+  --force-clips             re-render clips even if already done
+  --force-cover             re-render the cover card/illustration even if already done
+  --force-assembly          re-concatenate the final video even if already done
+  --privacy public          upload to YouTube (private/unlisted/public) - omit to skip upload
+                            entirely and just build the local .mp4
+
+e.g. resume a run that failed partway through (keeps the same run-id shown when it first ran):
+./.venv/Scripts/storyvid.exe audiobook "alice" --chapter 1 --run-id 20260812T153641Z-alice-ch1
+
+e.g. build + upload straight to YouTube as public:
+./.venv/Scripts/storyvid.exe audiobook "dracula" --chapter 1 --privacy public
+
+Output: output/audiobook/<run_id>/final.mp4
+
+Gemini API quota - important: a free-tier Gemini API key is capped at 10 requests/day for the
+TTS model (gemini-2.5-flash-tts) - about half of one chapter, since each chapter needs roughly
+5-8 requests (one per ~350-word chunk). Hitting the cap shows "429 RESOURCE_EXHAUSTED" on every
+remaining chunk for the rest of that calendar day (resets at midnight Pacific Time - NOT 24
+hours after your first request, and NOT something retrying sooner works around). Nothing is
+lost when this happens: every chunk's pass/fail status is saved individually, so re-running the
+exact same command with --run-id the next day (or after enabling billing on the key) picks up
+only the chunks that failed. For real use beyond one short test chapter, enable billing on the
+Gemini API key in Google AI Studio / Cloud Console.
+

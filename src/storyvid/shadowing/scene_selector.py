@@ -4,10 +4,17 @@ from dataclasses import dataclass
 
 from storyvid.models import WordTiming
 from storyvid.settings import settings
+from storyvid.shadowing.language import is_english
 from storyvid.shadowing.models import PublicDomainFilm, QuoteMatch
 from storyvid.shadowing.source_cache import ensure_film_downloaded, ensure_film_transcribed, load_transcript
-from storyvid.subtitles.chunker import group_word_timings
+from storyvid.subtitles.chunker import SENTENCE_END_CHARS
 from storyvid.video.ffmpeg_utils import ffprobe_duration_sec
+
+# Safety valve only, not a normal target line length: a genuine sentence-ending punctuation
+# mark should end almost every group well under this. This only fires when Whisper's
+# punctuation prediction fails entirely across a long stretch of noisy archival audio, so a
+# single "phrase" clip still can't balloon to an unreasonable length.
+_MAX_SENTENCE_WORDS_FALLBACK = 25
 
 
 @dataclass
@@ -15,6 +22,29 @@ class _SceneWindow:
     start_sec: float
     end_sec: float
     word_count: int
+
+
+def _group_into_sentences(words: list[WordTiming]) -> list[list[WordTiming]]:
+    """Group words into complete sentence/clause units, breaking on real sentence-ending
+    punctuation rather than an arbitrary word count. Unlike
+    subtitles/chunker.py:group_word_timings() (built for wrapping ON-SCREEN CAPTION LINES to a
+    readable ~8-word width in clipper.py), this decides what a "phrase" for shadowing practice
+    actually IS - cutting mid-sentence here doesn't just make one caption line slightly long, it
+    produces a separate, meaningless fragment delivered as its own teachable phrase. No forced
+    minimum length either: a short complete sentence ("Really?") is a legitimate phrase on its
+    own, not something that needs merging with a neighbor for padding.
+    """
+    groups: list[list[WordTiming]] = []
+    current: list[WordTiming] = []
+    for w in words:
+        current.append(w)
+        ends_sentence = w.word.rstrip("'\"").endswith(SENTENCE_END_CHARS)
+        if ends_sentence or len(current) >= _MAX_SENTENCE_WORDS_FALLBACK:
+            groups.append(current)
+            current = []
+    if current:
+        groups.append(current)
+    return groups
 
 
 def _find_best_window(transcript: list[WordTiming], film_duration: float, window_sec: float, edge_buffer_sec: float) -> _SceneWindow:
@@ -45,11 +75,12 @@ def _find_best_window(transcript: list[WordTiming], film_duration: float, window
 
 
 def _group_into_phrases(transcript: list[WordTiming], window: _SceneWindow) -> list[list[WordTiming]]:
-    """Group the words inside `window` into short phrase lines using the shared
-    chunker.group_word_timings heuristic (max words per line, break on sentence-ending
-    punctuation)."""
+    """Group the words inside `window` into complete-sentence phrase units (see
+    _group_into_sentences), dropping any that aren't English - some PD films mix in other
+    languages (e.g. Spanish-language scenes), which isn't useful content for an English lesson."""
     words_in_window = [w for w in transcript if window.start_sec <= w.start < window.end_sec]
-    return group_word_timings(words_in_window)
+    groups = _group_into_sentences(words_in_window)
+    return [g for g in groups if is_english(" ".join(w.word for w in g))]
 
 
 def select_scene_phrases(
@@ -141,11 +172,11 @@ def select_spread_phrases(
     unlike select_scene_phrases above) - for shadowing/repeat_pipeline.py's "N phrases, each
     repeated several times" format.
 
-    Selection heuristic: chunk the whole usable transcript into phrase lines (same
-    group_word_timings grouping as select_scene_phrases), then divide the usable timeline into
-    `count` equal segments and take the longest (most substantial - a better proxy for "a real
-    line" than a one-word interjection) candidate phrase from each segment, so picks are spread
-    across the film rather than clustered together.
+    Selection heuristic: chunk the whole usable transcript into complete-sentence phrase units
+    (see _group_into_sentences), then divide the usable timeline into `count` equal segments and
+    take the longest (most substantial - a better proxy for "a real line" than a one-word
+    interjection) candidate phrase from each segment, so picks are spread across the film rather
+    than clustered together.
     """
     edge_buffer_sec = edge_buffer_sec if edge_buffer_sec is not None else settings.shadow_scene_edge_buffer_sec
 
@@ -159,7 +190,11 @@ def select_spread_phrases(
         lo, hi = 0.0, film_duration
 
     usable_words = [w for w in transcript if lo <= w.start < hi]
-    groups = [g for g in group_word_timings(usable_words) if len(g) >= 3]  # skip one/two-word fragments
+    groups = [
+        g
+        for g in _group_into_sentences(usable_words)
+        if len(g) >= 3 and is_english(" ".join(w.word for w in g))  # skip fragments and non-English lines
+    ]
     if not groups:
         return []
 
